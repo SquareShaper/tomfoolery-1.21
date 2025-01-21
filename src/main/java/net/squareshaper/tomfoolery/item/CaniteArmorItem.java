@@ -149,50 +149,66 @@ public class CaniteArmorItem extends ToggleableArmorItem {
         if (Tomfoolery.tryGetItemBooleanComponent(ModComponents.ABILITY_ENABLED, boots, false)) {
             if (jumping) {
                 if (wasOnground) {
-//                    player.sendMessage(Text.literal("starting timer..."));
-                    boots.set(ModComponents.LUNGE_ABILITY_TIMER, this.getLungeTimer());
-
-                } else if (!jumped && canLunge(boots, player)) {
-                    if (player.getWorld().isClient()) {
-                        player.sendMessage(Text.literal("LUNGING!!!"));
+                    if (!player.getWorld().isClient()) {
+                        player.sendMessage(Text.literal("starting timer..."));
+                        timer = this.getLungeTimer();
                     }
-                    lunge(player);
-                    boots.set(ModComponents.LUNGE_ABILITY_TIMER, -1);
+                } else if (!jumped && canLunge(boots, player)) {
+                    if (!player.getWorld().isClient()) {
+                        player.sendMessage(Text.literal("LUNGING!!!"));
+                        timer = -1;
+                    } else {
+                        lunge(player);
+                    }
                 }
 
+                player.addVelocity(0,-3,0);
             }
         }
 
-        boots.set(ModComponents.WAS_ON_GROUND, player.isOnGround());
+        boots.set(ModComponents.LUNGE_ABILITY_TIMER, timer);
 
-        if (timer > 0) {
-            boots.set(ModComponents.LUNGE_ABILITY_TIMER, timer - 1);
-        } else if (timer < 0) {
-            boots.set(ModComponents.LUNGE_ABILITY_TIMER, 0);
-            player.sendMessage(Text.literal("--going on cooldown--"));
-            return 200;
+        if (!player.getWorld().isClient()) {
+            boots.set(ModComponents.WAS_ON_GROUND, player.isOnGround());
+
+            if (timer > 0) {
+                if (!player.getWorld().isClient()) {
+                    boots.set(ModComponents.LUNGE_ABILITY_TIMER, timer - 1);
+                }
+            } else if (timer < 0) {
+                if (!player.getWorld().isClient()) {
+                    boots.set(ModComponents.LUNGE_ABILITY_TIMER, 0);
+                    player.sendMessage(Text.literal("--going on cooldown--"));
+                }
+                return getLungeCooldown();
+            }
         }
 
         return 0;
+    }
+
+    public int getLungeCooldown() {
+        return 20;
     }
 
     public int getLungeTimer() {
         return 200;
     }
 
-    public static boolean canLunge(ItemStack boots, PlayerEntity player) {
+    public boolean canLunge(ItemStack boots, PlayerEntity player) {
         return Tomfoolery.tryGetItemIntegerComponent(ModComponents.LUNGE_ABILITY_TIMER, boots, 0) > 0 && !player.getItemCooldownManager().isCoolingDown(boots.getItem());
     }
 
-    public static void lunge(PlayerEntity player) {
+    public void lunge(PlayerEntity player) {
         float yaw = player.getYaw();
         //north = -z
         //west = -x
         float xForce = (float) cos((yaw / 180) * PI + PI * 0.5);
         float zForce = (float) sin((yaw / 180) * PI + PI * 0.5);
         float speed = 3f;
-        float downwardsForce = 0;
+        float downwardsForce = 1f;
         player.addVelocity(xForce * speed, downwardsForce, zForce * speed);
+//        player.kill();
     }
 
     public void setLunge(PlayerEntity player, ItemStack boots, boolean jumping) {
